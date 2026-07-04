@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgyDroid Note 8 - Antigravity CLI Installer & Troubleshooting</title>
+    <!-- CSS Link -->
+    <link rel="stylesheet" href="styles.css">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <div class="logo-container">
+                <i class="fa-solid fa-atom logo-icon"></i>
+                <span class="logo-text">AgyDroid Note8</span>
+            </div>
+            <div class="device-badge">
+                <i class="fa-solid fa-mobile-screen-button"></i> Samsung Note 8 (ARM64)
+            </div>
+        </header>
+
+        <!-- Hero Section -->
+        <section class="hero">
+            <div class="hero-content">
+                <h1>Instalasi Antigravity CLI di Samsung Galaxy Note 8</h1>
+                <p>
+                    Samsung Note 8 menggunakan CPU ARM64 dengan arsitektur memori virtual 39-bit. Di sini Anda akan menemukan panduan instalasi native ber-patch, lingkungan kontainer PRoot Ubuntu, serta pemecahan masalah (troubleshooting) terlengkap untuk mengatasi error memori TCMalloc.
+                </p>
+                <div class="cta-buttons">
+                    <button class="btn-primary" onclick="document.querySelector('[data-tab=\'script-generator\']').click()">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Generator Script
+                    </button>
+                </div>
+            </div>
+            <div class="hero-banner-container">
+                <img class="hero-banner" src="banner.png" alt="Samsung Note 8 Cyberpunk Dashboard with terminal installation">
+            </div>
+        </section>
+
+        <!-- Alert Danger: Info 39-Bit Memory Layout -->
+        <div class="alert-box danger">
+            <span class="alert-box-icon"><i class="fa-solid fa-circle-exclamation"></i></span>
+            <div class="alert-box-content">
+                <h4>Mengapa Antigravity CLI Crash Secara Default?</h4>
+                <p>
+                    Binary resmi Antigravity CLI dikompilasi menggunakan Google <strong>TCMalloc</strong> yang mengasumsikan ruang alamat memori virtual 48-bit (standar Linux modern). Namun, kernel bawaan Samsung Note 8 membatasi alamat virtual pada <strong>39-bit</strong>. Ini memicu error fatal <code>MmapAligned() failed</code> seketika saat CLI dijalankan.
+                </p>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="device-specs">
+                <i class="fa-solid fa-microchip"></i> Profil Device
+            </button>
+            <button class="tab-btn" data-tab="installation-native">
+                <i class="fa-solid fa-bolt"></i> Instalasi Native (Patched)
+            </button>
+            <button class="tab-btn" data-tab="installation-proot">
+                <i class="fa-solid fa-box-archive"></i> Ubuntu PRoot (Alternatif)
+            </button>
+            <button class="tab-btn" data-tab="troubleshooting">
+                <i class="fa-solid fa-wrench"></i> Troubleshooting
+            </button>
+            <button class="tab-btn" data-tab="script-generator">
+                <i class="fa-solid fa-terminal"></i> Script Generator
+            </button>
+        </div>
+
+        <!-- TAB CONTENT 1: DEVICE SPECS -->
+        <div class="tab-content active" id="device-specs">
+            <div class="card">
+                <h3 class="card-title"><i class="fa-solid fa-circle-info"></i> Spesifikasi Perangkat Samsung Galaxy Note 8</h3>
+                <div class="specs-grid">
+                    <div class="spec-item">
+                        <div class="spec-label">Prosesor (SoC)</div>
+                        <div class="spec-value accent-blue">Exynos 8895 / SD 835</div>
+                    </div>
+                    <div class="spec-item">
+                        <div class="spec-label">Arsitektur</div>
+                        <div class="spec-value accent-blue">ARM64 (arm64-v8a)</div>
+                    </div>
+                    <div class="spec-item">
+                        <div class="spec-label">Virtual Address Space</div>
+                        <div class="spec-value warning">39-bit (Penyebab Crash)</div>
+                    </div>
+                    <div class="spec-item">
+                        <div class="spec-label">RAM</div>
+                        <div class="spec-value accent-blue">6 GB LPDDR4X</div>
+                    </div>
+                </div>
+                <p style="margin-top: 1.5rem; color: var(--text-muted);">
+                    Karena keterbatasan kernel Android 9.0 (Stock ROM) pada Samsung Galaxy Note 8, emulator Linux full (seperti PRoot) akan berjalan lebih lambat dibandingkan instalasi Native. Namun, PRoot memberikan lingkungan GNU/Linux standar yang sangat kompatibel jika binary utama berhasil di-patch.
+                </p>
+            </div>
+
+            <div class="card">
+                <h3 class="card-title"><i class="fa-solid fa-circle-check"></i> Persyaratan Awal (Prerequisites)</h3>
+                <p style="margin-bottom: 1rem;">Pastikan Anda telah menginstal aplikasi berikut sebelum memulai:</p>
+                <ul style="padding-left: 1.5rem; color: var(--text-muted); display: flex; flex-direction: column; gap: 0.5rem;">
+                    <li><strong>Termux (F-Droid):</strong> Unduh versi terbaru dari F-Droid (bukan Google Play Store karena versinya sudah tidak didukung).</li>
+                    <li><strong>Termux-API (Opsional):</strong> Untuk akses fitur sistem Android tambahan jika diperlukan.</li>
+                    <li><strong>Penyimpanan Bebas:</strong> Minimal 3GB ruang kosong (terutama jika menggunakan metode PRoot).</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- TAB CONTENT 2: NATIVE PATCHED -->
+        <div class="tab-content" id="installation-native">
+            <div class="card">
+                <h3 class="card-title"><i class="fa-solid fa-bolt"></i> Metode 1: Instalasi Native Ber-patch (Sangat Direkomendasikan)</h3>
+                <p style="margin-bottom: 1rem;">
+                    Metode ini menginstal binary Antigravity CLI langsung di lingkungan native Termux. Kita akan menggunakan script komunitas untuk mengunduh, mengonfigurasi pustaka GLIBC shim, dan mem-patch memori virtual 39-bit secara otomatis.
+                </p>
+
+                <div class="step-container">
+                    <div class="step-number">1</div>
+                    <div class="step-title">Perbarui Paket Termux</div>
+                    <div class="step-desc">Jalankan perintah berikut untuk menyinkronkan repositori Termux terbaru.</div>
+                    <div class="terminal">
+                        <div class="terminal-header">
+                            <div class="terminal-dots">
+                                <span class="dot red"></span>
+                                <span class="dot yellow"></span>
+                                <span class="dot green"></span>
+                            </div>
+                            <span class="terminal-title">bash</span>
+                            <button class="btn-copy" data-target="cmd-native-1"><i class="fa-regular fa-copy"></i> Copy</button>
+                        </div>
+                        <div class="terminal-body" id="cmd-native-1">
+                            <span class="terminal-comment"># Update repository dan paket termux</span>
+                            <span class="terminal-prompt">$</span><span class="terminal-cmd">pkg update && pkg upgrade -y</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="step-container">
+                    <div class="step-number">2</div>
+                    <div class="step-title">Pasang Kebutuhan Dasar</div>
+                    <div class="step-desc">Instal dependensi seperti curl, git, dan python untuk proses patching.</div>
+                    <div class="terminal">
+                        <div class="terminal-header">
+                            <div class="terminal-dots">
+                                <span class="dot red"></span>
+                                <span class="dot yellow"></span>
+                                <span class="dot green"></span>
+                            </div>
+                            <span class="terminal-title">bash</span>
+                            <button class="btn-copy" data-target="cmd-native-2"><i class="fa-regular fa-copy"></i> Copy</button>
+                        </div>
+                        <div class="terminal-body" id="cmd-native-2">
+                            <span class="terminal-comment"># Install curl, git, python, dan nodejs</span>
+                            <span class="terminal-prompt">$</span><span class="terminal-cmd">pkg install curl git python nodejs -y</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="step-container">
+                    <div class="step-number">3</div>
+                    <div class="step-title">Unduh dan Patch Antigravity CLI</div>
+                    <div class="step-desc">Jalankan script installer yang otomatis merombak binary untuk memori 39-bit.</div>
+                    <div class="terminal">
+                        <div class="terminal-header">
+                            <div class="terminal-dots">
+                                <span class="dot red"></span>
+                                <span class="dot yellow"></span>
+                                <span class="dot green"></span>
+                            </div>
+                            <span class="terminal-title">bash</span>
+                            <button class="btn-copy" data-target="cmd-native-3"><i class="fa-regular fa-copy"></i> Copy</button>
+                        </div>
+                        <div class="terminal-body" id="cmd-native-3">
+                            <span class="terminal-comment"># Unduh dan jalankan installer otomatis</span>
+                            <span class="terminal-prompt">$</span><span class="terminal-cmd">curl -fsSL https://raw.githubusercontent.com/wallentx/antigravity-cli-termux/dev/install.sh | bash</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="step-container">
+                    <div class="step-number">4</div>
+                    <div class="step-title">Muat Ulang Lingkungan & Verifikasi</div>
+                    <div class="step-desc">Muat ulang konfigurasi shell bash Anda untuk mendeteksi perintah 'agy'.</div>
+                    <div class="terminal">
+                        <div class="terminal-header">
+                            <div class="terminal-dots">
+                                <span class="dot red"></span>
+                                <span class="dot yellow"></span>
+                                <span class="dot green"></span>
+                            </div>
+                            <span class="terminal-title">bash</span>
+                            <button class="btn-copy" data-target="cmd-native-4"><i class="fa-regular fa-copy"></i> Copy</button>
+                        </div>
+                        <div class="terminal-body" id="cmd-native-4">
+                            <span class="terminal-comment"># Refresh bashrc dan periksa versi</span>
+                            <span class="terminal-prompt">$</span><span class="terminal-cmd">source ~/.bashrc && agy --version</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB CONTENT 3: PROOT DISTRO -->
+        <div class="tab-content" id="installation-proot">
+            <div class="card">
+                <h3 class="card-title"><i class="fa-solid fa-box-archive"></i> Metode 2: Kontainer PRoot Ubuntu (Alternatif)</h3>
+                <p style="margin-bottom: 1rem;">
+                    Jika Anda menginginkan kompatibilitas sistem operasi penuh (seperti Ubuntu standard), Anda bisa menggunakan <code>proot-distro</code>. Metode ini sedikit lebih lambat di Samsung Note 8 namun meminimalisir error libc Android.
+                </p>
+
+                <div class="alert-box info">
+                    <span class="alert-box-icon"><i class="fa-solid fa-circle-info"></i></span>
+                    <div class="alert-box-content">
+                        <h4>Info Performa di PRoot</h4>
+                        <p>
+                            Karena Samsung Note 8 (Exynos 8895) diluncurkan pada tahun 2017, translasi system call di dalam kontainer PRoot akan meningkatkan beban CPU. Disarankan untuk membatasi aktivitas intensif di background.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="step-container">
+                    <div class="step-number">1</div>
+                    <div class="step-title">Pasang PRoot Distro & Ubuntu</div>
+                    <div class="step-desc">Instal alat pembuat kontainer Linux dan download sistem Ubuntu ARM64.</div>
+                    <div class="terminal">
+                        <div class="terminal-header">
+                            <div class="terminal-dots">
+                                <span class="dot red"></span>
+                                <span class="dot yellow"></span>
+                                <span class="dot green"></span>
+                            </div>
+                            <span class="terminal-title">bash</span>
+                            <button class="btn-copy" data-target="cmd-proot-1"><i class="fa-regular fa-copy"></i> Copy</button>
+                        </div>
+                        <div class="terminal-body" id="cmd-proot-1">
+                            <span class="terminal-comment"># Pasang proot-distro dan kontainer Ubuntu</span>
+                            <span class="terminal-prompt">$</span><span class="terminal-cmd">pkg install proot-distro -y && proot-distro install ubuntu</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="step-container">
+                    <div class="step-number">2</div>
+                    <div class="step-title">Masuk ke dalam Distro Ubuntu</div>
+                    <div class="step-desc">Masuk ke terminal kontainer Linux Ubuntu Anda.</div>
+                    <div class="terminal">
+                        <div class="terminal-header">
+                            <div class="terminal-dots">
+                                <span class="dot red"></span>
+                                <span class="dot yellow"></span>
+                                <span class="dot green"></span>
+                            </div>
+                            <span class="terminal-title">bash</span>
+                            <button class="btn-copy" data-target="cmd-proot-2"><i class="fa-regular fa-copy"></i> Copy</button>
+                        </div>
+                        <div class="terminal-body" id="cmd-proot-2">
+                            <span class="terminal-comment"># Login ke kontainer Ubuntu</span>
+                            <span class="terminal-prompt">$</span><span class="terminal-cmd">proot-distro login ubuntu</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="step-container">
+                    <div class="step-number">3</div>
+                    <div class="step-title">Instal Dependensi Linux Ubuntu</div>
+                    <div class="step-desc">Setelah masuk ke dalam Ubuntu, pasang perkakas dasar GNU/Linux.</div>
+                    <div class="terminal">
+                        <div class="terminal-header">
+                            <div class="terminal-dots">
+                                <span class="dot red"></span>
+                                <span class="dot yellow"></span>
+                                <span class="dot green"></span>
+                            </div>
+                            <span class="terminal-title">ubuntu-root</span>
+                            <button class="btn-copy" data-target="cmd-proot-3"><i class="fa-regular fa-copy"></i> Copy</button>
+                        </div>
+                        <div class="terminal-body" id="cmd-proot-3">
+                            <span class="terminal-comment"># Di dalam Ubuntu: Update & install dependencies</span>
+                            <span class="terminal-prompt">root@ubuntu:~#</span><span class="terminal-cmd">apt update && apt install curl git nodejs npm python3 -y</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="step-container">
+                    <div class="step-number">4</div>
+                    <div class="step-title">Pasang Antigravity CLI</div>
+                    <div class="step-desc">Unduh installer ber-patch agar binary tetap kompatibel dengan kernel 39-bit.</div>
+                    <div class="terminal">
+                        <div class="terminal-header">
+                            <div class="terminal-dots">
+                                <span class="dot red"></span>
+                                <span class="dot yellow"></span>
+                                <span class="dot green"></span>
+                            </div>
+                            <span class="terminal-title">ubuntu-root</span>
+                            <button class="btn-copy" data-target="cmd-proot-4"><i class="fa-regular fa-copy"></i> Copy</button>
+                        </div>
+                        <div class="terminal-body" id="cmd-proot-4">
+                            <span class="terminal-comment"># Jalankan installer ber-patch di dalam Ubuntu</span>
+                            <span class="terminal-prompt">root@ubuntu:~#</span><span class="terminal-cmd">curl -fsSL https://raw.githubusercontent.com/wallentx/antigravity-cli-termux/dev/install.sh | bash</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB CONTENT 4: TROUBLESHOOTING -->
+        <div class="tab-content" id="troubleshooting">
+            <div class="card">
+                <h3 class="card-title"><i class="fa-solid fa-wrench"></i> Pusat Pemecahan Masalah (Troubleshooting)</h3>
+                <p style="margin-bottom: 1.5rem;">
+                    Berikut adalah kompilasi masalah yang sering ditemui pada Samsung Galaxy Note 8 beserta cara mengatasinya. Klik pada masing-masing error untuk membuka solusinya.
+                </p>
+
+                <!-- ERROR ITEM 1 -->
+                <div class="trouble-item">
+                    <div class="trouble-header">
+                        <div class="trouble-title">
+                            <span class="trouble-badge">MEMORY CRASH</span>
+                            <span>TCMalloc: MmapAligned() failed / SIGSEGV</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-down trouble-arrow"></i>
+                    </div>
+                    <div class="trouble-body">
+                        <div class="trouble-content">
+                            <div class="trouble-section">
+                                <div class="trouble-section-title penyebab">
+                                    <i class="fa-solid fa-triangle-exclamation"></i> Penyebab:
+                                </div>
+                                <p>
+                                    Kernel Samsung Galaxy Note 8 membatasi layout alamat virtual memori pada 39-bit. Binary resmi Antigravity CLI menggunakan allocator TCMalloc bawaan Google yang mengharuskan penggunaan space 48-bit.
+                                </p>
+                            </div>
+                            <div class="trouble-section">
+                                <div class="trouble-section-title solusi">
+                                    <i class="fa-solid fa-square-check"></i> Solusi:
+                                </div>
+                                <p style="margin-bottom: 0.5rem;">
+                                    Anda harus mem-patch binary menggunakan script patcher 39-bit yang disediakan komunitas. Script ini akan memodifikasi layout instrumen memory allocator di file executable <code>agy</code>.
+                                </p>
+                                <div class="terminal">
+                                    <div class="terminal-header">
+                                        <span class="terminal-title">Jalankan Patcher Langsung</span>
+                                        <button class="btn-copy" data-target="trouble-sol-1"><i class="fa-regular fa-copy"></i> Copy</button>
+                                    </div>
+                                    <div class="terminal-body" id="trouble-sol-1">
+                                        <span class="terminal-prompt">$</span><span class="terminal-cmd">curl -fsSL https://raw.githubusercontent.com/marshallrichards/ClawPhone/main/scripts/install-antigravity-termux.sh | bash</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ERROR ITEM 2 -->
+                <div class="trouble-item">
+                    <div class="trouble-header">
+                        <div class="trouble-title">
+                            <span class="trouble-badge">PROOT ERROR</span>
+                            <span>proot warning: signal 11 atau can't chmod</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-down trouble-arrow"></i>
+                    </div>
+                    <div class="trouble-body">
+                        <div class="trouble-content">
+                            <div class="trouble-section">
+                                <div class="trouble-section-title penyebab">
+                                    <i class="fa-solid fa-triangle-exclamation"></i> Penyebab:
+                                </div>
+                                <p>
+                                    Terjadi konflik kernel atau seccomp filter pada sistem Android 9.0 (Stock ROM Note 8) yang membatasi eksekusi system call translasi PRoot.
+                                </p>
+                            </div>
+                            <div class="trouble-section">
+                                <div class="trouble-section-title solusi">
+                                    <i class="fa-solid fa-square-check"></i> Solusi:
+                                </div>
+                                <p style="margin-bottom: 0.5rem;">
+                                    Gunakan flag link engine termux-exec yang bersih, hapus socket proot yang rusak, dan matikan SELinux (jika perangkat di-root). Cara termudah adalah membersihkan cache proot:
+                                </p>
+                                <div class="terminal">
+                                    <div class="terminal-header">
+                                        <span class="terminal-title">Reset Lingkungan PRoot</span>
+                                        <button class="btn-copy" data-target="trouble-sol-2"><i class="fa-regular fa-copy"></i> Copy</button>
+                                    </div>
+                                    <div class="terminal-body" id="trouble-sol-2">
+                                        <span class="terminal-prompt">$</span><span class="terminal-cmd">proot-distro clear ubuntu && pkg install binutils -y</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ERROR ITEM 3 -->
+                <div class="trouble-item">
+                    <div class="trouble-header">
+                        <div class="trouble-title">
+                            <span class="trouble-badge">SYSTEM ERROR</span>
+                            <span>faccessat2: Function not implemented</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-down trouble-arrow"></i>
+                    </div>
+                    <div class="trouble-body">
+                        <div class="trouble-content">
+                            <div class="trouble-section">
+                                <div class="trouble-section-title penyebab">
+                                    <i class="fa-solid fa-triangle-exclamation"></i> Penyebab:
+                                </div>
+                                <p>
+                                    Fungsi system call <code>faccessat2</code> ditambahkan di glibc baru, tetapi tidak didukung oleh kernel Samsung Note 8 (kernel &lt; 5.8). Ini menyebabkan crash lib/package manager modern di PRoot.
+                                </p>
+                            </div>
+                            <div class="trouble-section">
+                                <div class="trouble-section-title solusi">
+                                    <i class="fa-solid fa-square-check"></i> Solusi:
+                                </div>
+                                <p style="margin-bottom: 0.5rem;">
+                                    Gunakan script pembungkus libseccomp atau override fungsi tersebut menggunakan <code>LD_PRELOAD</code> shim di dalam distro Ubuntu Anda.
+                                </p>
+                                <div class="terminal">
+                                    <div class="terminal-header">
+                                        <span class="terminal-title">Fix faccessat2</span>
+                                        <button class="btn-copy" data-target="trouble-sol-3"><i class="fa-regular fa-copy"></i> Copy</button>
+                                    </div>
+                                    <div class="terminal-body" id="trouble-sol-3">
+                                        <span class="terminal-prompt">$</span><span class="terminal-cmd">pkg install termux-exec -y</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ERROR ITEM 4 -->
+                <div class="trouble-item">
+                    <div class="trouble-header">
+                        <div class="trouble-title">
+                            <span class="trouble-badge">NETWORK</span>
+                            <span>Termux Repository 404 / Connection Timeout</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-down trouble-arrow"></i>
+                    </div>
+                    <div class="trouble-body">
+                        <div class="trouble-content">
+                            <div class="trouble-section">
+                                <div class="trouble-section-title penyebab">
+                                    <i class="fa-solid fa-triangle-exclamation"></i> Penyebab:
+                                </div>
+                                <p>
+                                    Server repositori Termux utama terkadang offline atau diblokir oleh provider internet lokal Indonesia.
+                                </p>
+                            </div>
+                            <div class="trouble-section">
+                                <div class="trouble-section-title solusi">
+                                    <i class="fa-solid fa-square-check"></i> Solusi:
+                                </div>
+                                <p style="margin-bottom: 0.5rem;">
+                                    Ganti mirror repositori Termux secara manual menggunakan utilitas grafis terminal:
+                                </p>
+                                <div class="terminal">
+                                    <div class="terminal-header">
+                                        <span class="terminal-title">Ganti Repo Mirror</span>
+                                        <button class="btn-copy" data-target="trouble-sol-4"><i class="fa-regular fa-copy"></i> Copy</button>
+                                    </div>
+                                    <div class="terminal-body" id="trouble-sol-4">
+                                        <span class="terminal-prompt">$</span><span class="terminal-cmd">termux-change-repo</span>
+                                    </div>
+                                </div>
+                                <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem;">
+                                    *Pilih mirror "A1-Essentials" atau "Mirror by Grimler" untuk kecepatan dan stabilitas terbaik di Indonesia.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ERROR ITEM 5 -->
+                <div class="trouble-item">
+                    <div class="trouble-header">
+                        <div class="trouble-title">
+                            <span class="trouble-badge">BATTERY SAVER</span>
+                            <span>Proses CLI mati tiba-tiba di Background</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-down trouble-arrow"></i>
+                    </div>
+                    <div class="trouble-body">
+                        <div class="trouble-content">
+                            <div class="trouble-section">
+                                <div class="trouble-section-title penyebab">
+                                    <i class="fa-solid fa-triangle-exclamation"></i> Penyebab:
+                                </div>
+                                <p>
+                                    Fitur <strong>Samsung Device Care</strong> atau pembatasan Phantom Process Android mendeteksi aktivitas CLI yang memakan banyak CPU di background dan langsung membunuhnya (kill process).
+                                </p>
+                            </div>
+                            <div class="trouble-section">
+                                <div class="trouble-section-title solusi">
+                                    <i class="fa-solid fa-square-check"></i> Solusi:
+                                </div>
+                                <p style="margin-bottom: 0.5rem;">
+                                    1. Matikan batasan baterai untuk Termux di: <strong>Settings &gt; Apps &gt; Termux &gt; Battery &gt; Unrestricted</strong>.<br>
+                                    2. Jika Anda menggunakan Custom ROM Android 12+, matikan pembatasan phantom process via ADB:
+                                </p>
+                                <div class="terminal">
+                                    <div class="terminal-header">
+                                        <span class="terminal-title">Disable Phantom Processes (Via ADB)</span>
+                                        <button class="btn-copy" data-target="trouble-sol-5"><i class="fa-regular fa-copy"></i> Copy</button>
+                                    </div>
+                                    <div class="terminal-body" id="trouble-sol-5">
+                                        <span class="terminal-prompt">adb shell</span><span class="terminal-cmd">/system/bin/device_config put activity_manager max_phantom_processes 2147483647</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- TAB CONTENT 5: SCRIPT GENERATOR -->
+        <div class="tab-content" id="script-generator">
+            <div class="card">
+                <h3 class="card-title"><i class="fa-solid fa-wand-magic-sparkles"></i> Generator Script Otomatis</h3>
+                <p style="margin-bottom: 1.5rem;">
+                    Pilih opsi sistem operasi dan metode instalasi Anda untuk mendapatkan script perintah kustom yang siap disalin dan dijalankan langsung di Termux.
+                </p>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="select-android">Versi Sistem Operasi Android</label>
+                        <select class="form-select" id="select-android">
+                            <option value="android9">Android 9.0 (Stock ROM Note 8)</option>
+                            <option value="android12">Android 10 - 13 (Custom ROM)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="select-method">Metode Pemasangan</label>
+                        <select class="form-select" id="select-method">
+                            <option value="native">Instalasi Native (Patched - Direkomendasikan)</option>
+                            <option value="proot">Ubuntu PRoot Distro Container</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="generator-result">
+                    <p id="generator-desc" style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 1rem;"></p>
+                    <div class="terminal">
+                        <div class="terminal-header">
+                            <div class="terminal-dots">
+                                <span class="dot red"></span>
+                                <span class="dot yellow"></span>
+                                <span class="dot green"></span>
+                            </div>
+                            <span class="terminal-title">Script Terbuat</span>
+                            <button class="btn-copy cmd-only" data-target="generator-cmd"><i class="fa-regular fa-copy"></i> Copy Script</button>
+                        </div>
+                        <div class="terminal-body">
+                            <span class="terminal-prompt">$</span><span class="terminal-cmd" id="generator-cmd"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast">
+        <span class="toast-icon">✓</span>
+        <span class="toast-text">Salin ke Clipboard!</span>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+        <p>AgyDroid Note8 App &copy; 2026. Dipersembahkan oleh Tim Pengembang Antigravity.</p>
+        <p style="font-size: 0.8rem; margin-top: 0.5rem;">Informasi lebih lanjut kunjungi <a href="https://github.com" target="_blank">Repositori Komunitas Antigravity CLI</a>.</p>
+    </footer>
+
+    <!-- JS Link -->
+    <script src="app.js"></script>
+</body>
+</html>
